@@ -1,0 +1,20 @@
+// @ts-nocheck
+import * as React from 'react';
+import { cn } from '@/lib/cn';
+const Table = React.forwardRef<HTMLTableElement,React.HTMLAttributes<HTMLTableElement>>(({className,...p},r)=><div className="relative w-full overflow-auto"><table ref={r} className={cn('w-full caption-bottom text-sm',className)} {...p}/></div>);
+Table.displayName='Table';
+const TableHeader = React.forwardRef<HTMLTableSectionElement,React.HTMLAttributes<HTMLTableSectionElement>>(({className,...p},r)=><thead ref={r} className={cn('[&_tr]:border-b',className)} {...p}/>);
+TableHeader.displayName='TableHeader';
+const TableBody = React.forwardRef<HTMLTableSectionElement,React.HTMLAttributes<HTMLTableSectionElement>>(({className,...p},r)=><tbody ref={r} className={cn('[&_tr:last-child]:border-0',className)} {...p}/>);
+TableBody.displayName='TableBody';
+const TableRow = React.forwardRef<HTMLTableRowElement,React.HTMLAttributes<HTMLTableRowElement>>(({className,...p},r)=><tr ref={r} className={cn('border-b transition-colors hover:bg-muted/50',className)} {...p}/>);
+TableRow.displayName='TableRow';
+const TableHead = React.forwardRef<HTMLTableCellElement,React.ThHTMLAttributes<HTMLTableCellElement>>(({className,...p},r)=><th ref={r} className={cn('h-12 px-4 text-left align-middle font-medium text-muted-foreground',className)} {...p}/>);
+TableHead.displayName='TableHead';
+const TableCell = React.forwardRef<HTMLTableCellElement,React.TdHTMLAttributes<HTMLTableCellElement>>(({className,...p},r)=><td ref={r} className={cn('p-4 align-middle',className)} {...p}/>);
+TableCell.displayName='TableCell';
+const TableCaption = React.forwardRef<HTMLTableCaptionElement,React.HTMLAttributes<HTMLTableCaptionElement>>(({className,...p},r)=><caption ref={r} className={cn('mt-4 text-sm text-muted-foreground',className)} {...p}/>);
+TableCaption.displayName='TableCaption';
+const TableFooter = React.forwardRef<HTMLTableSectionElement,React.HTMLAttributes<HTMLTableSectionElement>>(({className,...p},r)=><tfoot ref={r} className={cn('border-t bg-muted/50 font-medium [&>tr]:last:border-b-0',className)} {...p}/>);
+TableFooter.displayName='TableFooter';
+export { Table,TableHeader,TableBody,TableFooter,TableHead,TableRow,TableCell,TableCaption };

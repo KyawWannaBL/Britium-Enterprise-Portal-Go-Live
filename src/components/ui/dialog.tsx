@@ -1,0 +1,20 @@
+// @ts-nocheck
+import * as React from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { cn } from '@/lib/cn';
+const Dialog = DialogPrimitive.Root;
+const DialogTrigger = DialogPrimitive.Trigger;
+const DialogPortal = DialogPrimitive.Portal;
+const DialogOverlay = React.forwardRef<any,any>(({className,...p},r)=><DialogPrimitive.Overlay ref={r} className={cn('fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out',className)} {...p}/>);
+DialogOverlay.displayName=DialogPrimitive.Overlay.displayName;
+const DialogContent = React.forwardRef<any,any>(({className,children,...p},r)=><DialogPortal><DialogOverlay/><DialogPrimitive.Content ref={r} className={cn('fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out sm:rounded-lg',className)} {...p}>{children}</DialogPrimitive.Content></DialogPortal>);
+DialogContent.displayName=DialogPrimitive.Content.displayName;
+const DialogHeader=({className,...p}: React.HTMLAttributes<HTMLDivElement>)=><div className={cn('flex flex-col space-y-1.5 text-center sm:text-left',className)} {...p}/>;
+DialogHeader.displayName='DialogHeader';
+const DialogFooter=({className,...p}: React.HTMLAttributes<HTMLDivElement>)=><div className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',className)} {...p}/>;
+DialogFooter.displayName='DialogFooter';
+const DialogTitle=React.forwardRef<any,any>(({className,...p},r)=><DialogPrimitive.Title ref={r} className={cn('text-lg font-semibold leading-none tracking-tight',className)} {...p}/>);
+DialogTitle.displayName=DialogPrimitive.Title.displayName;
+const DialogDescription=React.forwardRef<any,any>(({className,...p},r)=><DialogPrimitive.Description ref={r} className={cn('text-sm text-muted-foreground',className)} {...p}/>);
+DialogDescription.displayName=DialogPrimitive.Description.displayName;
+export { Dialog,DialogTrigger,DialogContent,DialogHeader,DialogFooter,DialogTitle,DialogDescription };
