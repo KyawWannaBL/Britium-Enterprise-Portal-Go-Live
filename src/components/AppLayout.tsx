@@ -30,6 +30,10 @@ const icons: Record<string, string> = {
   chevron_right:'M9 5l7 7-7 7',
 };
 
+function asArray(value: any) {
+  return Array.isArray(value) ? value : [];
+}
+
 // ── Nav groups ─────────────────────────────────────────────────────────────
 const NAV_GROUPS = [
   {
@@ -123,7 +127,7 @@ function NotificationBell({ role, branch }: { role: string; branch?: string }) {
       const { data } = await (supabase as any).rpc('be_get_notifications', {
         p_role: role, p_branch: branch || null, p_limit: 5
       });
-      const arr = Array.isArray(data) ? data : [];
+      const arr = asArray(data);
       setNotes(arr);
       setCount(arr.filter((n: any) => !n.is_read).length);
     } catch { /* ignore — backend may not be migrated yet */ }
@@ -136,12 +140,15 @@ function NotificationBell({ role, branch }: { role: string; branch?: string }) {
   }, [fetchCount]);
 
   async function markRead(ids: string[]) {
+    const safeIds = asArray(ids);
     try {
-      await (supabase as any).rpc('be_mark_notifications_read', { p_ids: ids });
-      setNotes(prev => prev.map(n => ids.includes(n.id) ? { ...n, is_read: true } : n));
-      setCount(prev => Math.max(0, prev - ids.length));
+      await (supabase as any).rpc('be_mark_notifications_read', { p_ids: safeIds });
+      setNotes(prev => asArray(prev).map(n => safeIds.includes(n.id) ? { ...n, is_read: true } : n));
+      setCount(prev => Math.max(0, prev - safeIds.length));
     } catch { /* ignore */ }
   }
+
+  const safeNotes = asArray(notes);
 
   return (
     <div style={{ position: 'relative' }}>
@@ -175,19 +182,19 @@ function NotificationBell({ role, branch }: { role: string; branch?: string }) {
         }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid #334155', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ color: '#f1f5f9', fontWeight: 700, fontSize: 13 }}>NOTIFICATIONS</span>
-            {notes.some(n => !n.is_read) && (
-              <button onClick={() => markRead(notes.filter(n => !n.is_read).map(n => n.id))}
+            {safeNotes.some(n => !n.is_read) && (
+              <button onClick={() => markRead(safeNotes.filter(n => !n.is_read).map(n => n.id))}
                 style={{ background: 'transparent', border: 'none', color: '#f59e0b', fontSize: 11, cursor: 'pointer', fontWeight: 700 }}>
                 Mark all read
               </button>
             )}
           </div>
           <div style={{ maxHeight: 320, overflowY: 'auto' }}>
-            {notes.length === 0 ? (
+            {safeNotes.length === 0 ? (
               <div style={{ padding: '24px 16px', color: '#64748b', fontSize: 13, textAlign: 'center' }}>
                 No notifications
               </div>
-            ) : notes.map(n => (
+            ) : safeNotes.map(n => (
               <div key={n.id} onClick={() => !n.is_read && markRead([n.id])}
                 style={{
                   padding: '12px 16px', borderBottom: '1px solid #1e293b',
@@ -246,7 +253,8 @@ function NavItem({ item, collapsed }: { item: any; collapsed: boolean }) {
 // ── Nav group ──────────────────────────────────────────────────────────────
 function NavGroup({ group, collapsed }: { group: any; collapsed: boolean }) {
   const location = useLocation();
-  const isGroupActive = group.items.some((i: any) => location.pathname.startsWith(i.path));
+  const items = asArray(group?.items);
+  const isGroupActive = items.some((i: any) => location.pathname.startsWith(i.path));
   const [open, setOpen] = useState(isGroupActive);
 
   return (
@@ -268,12 +276,12 @@ function NavGroup({ group, collapsed }: { group: any; collapsed: boolean }) {
       </button>
       {(open || collapsed) && !collapsed && (
         <div>
-          {group.items.map((item: any) => <NavItem key={item.path} item={item} collapsed={collapsed} />)}
+          {items.map((item: any) => <NavItem key={item.path} item={item} collapsed={collapsed} />)}
         </div>
       )}
       {collapsed && (
         <div>
-          {group.items.map((item: any) => <NavItem key={item.path} item={item} collapsed={collapsed} />)}
+          {items.map((item: any) => <NavItem key={item.path} item={item} collapsed={collapsed} />)}
         </div>
       )}
     </div>
@@ -281,7 +289,7 @@ function NavGroup({ group, collapsed }: { group: any; collapsed: boolean }) {
 }
 
 // ── Main AppLayout ─────────────────────────────────────────────────────────
-export default function AppLayout() {
+export default function AppLayout({ children }: { children?: React.ReactNode }) {
   const { user, profile, signOut } = useAuth();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
@@ -289,7 +297,7 @@ export default function AppLayout() {
 
   const role = profile?.app_role || user?.user_metadata?.role || 'operations';
   const branch = profile?.branch_code || 'YGN';
-  const fullName = profile?.full_name || user?.email || 'User';
+  const fullName = String(profile?.full_name || user?.email || 'User');
   const initials = fullName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2);
 
   async function handleSignOut() {
@@ -359,7 +367,7 @@ export default function AppLayout() {
 
         {/* Nav scroll area */}
         <nav style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 16 }}>
-          {NAV_GROUPS.map(group => (
+          {asArray(NAV_GROUPS).map(group => (
             <NavGroup key={group.label} group={group} collapsed={collapsed} />
           ))}
         </nav>
@@ -376,7 +384,7 @@ export default function AppLayout() {
 
       {/* Main content */}
       <main style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
     </div>
   );

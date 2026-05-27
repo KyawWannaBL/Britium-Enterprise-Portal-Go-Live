@@ -282,7 +282,7 @@ export async function fetchBranchNodes(): Promise<{
 
   try {
     const data = await tryRpc("be_branch_nodes_list");
-    const branches = arrayOf(data).map(normalizeBranch).filter((b) => b.branch_code);
+    const branches = arrayOf(data?.branches || data).map(normalizeBranch).filter((b) => b.branch_code);
     if (branches.length) return { branches, source: "rpc:be_branch_nodes_list", warnings };
   } catch (error: any) {
     warnings.push(`be_branch_nodes_list unavailable: ${error?.message || String(error)}`);
@@ -330,8 +330,9 @@ export async function fetchBranchOfficeSnapshot(branchCode: BranchCode): Promise
   }
 
   const branchesResult = await fetchBranchNodes();
-  warnings.push(...branchesResult.warnings);
-  const branch = branchesResult.branches.find((b) => b.branch_code === code) || branchesResult.branches[0] || null;
+  const branchNodes = arrayOf(branchesResult?.branches);
+  warnings.push(...arrayOf(branchesResult?.warnings));
+  const branch = branchNodes.find((b) => b.branch_code === code) || branchNodes[0] || null;
 
   let pickups: BranchPickup[] = [];
   for (const table of ["be_portal_pickup_requests", "pickup_requests", "cs_pickup_requests"]) {
@@ -514,7 +515,7 @@ export function exportBranchCsv(rows: BranchPickup[], branchCode: string) {
     return /[",\n\r]/.test(out) ? `"${out.replace(/"/g, '""')}"` : out;
   };
 
-  const body = rows.map((row) => [
+  const body = arrayOf(rows).map((row) => [
     row.pickup_id,
     row.merchant_name || row.sender_name,
     row.sender_phone,

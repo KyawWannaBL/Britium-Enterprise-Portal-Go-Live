@@ -71,6 +71,26 @@ function statusClass(value: any) {
   return "bg-slate-50 text-slate-600 border-slate-200";
 }
 
+function asArray<T = any>(value: any): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeSnapshot(data: Partial<BranchSnapshot> | null | undefined): BranchSnapshot {
+  return {
+    ...EMPTY_SNAPSHOT,
+    ...(data || {}),
+    pickups: asArray<BranchPickup>(data?.pickups),
+    notifications: asArray(data?.notifications),
+    cargoEvents: asArray(data?.cargoEvents),
+    transfers: asArray(data?.transfers),
+    metrics: {
+      ...EMPTY_SNAPSHOT.metrics,
+      ...(data?.metrics || {}),
+    },
+    warnings: asArray<string>(data?.warnings),
+  };
+}
+
 export default function BranchOfficePage() {
   const [branches, setBranches] = useState<BranchNode[]>([]);
   const [branchCode, setBranchCode] = useState("MDY");
@@ -91,15 +111,19 @@ export default function BranchOfficePage() {
   const [saving, setSaving] = useState(false);
 
   async function loadBranches() {
-    const result = await fetchBranchNodes();
-    const safeBranches = Array.isArray(result.branches) ? result.branches : [];
+    const result = (await fetchBranchNodes()) || { branches: [], source: "unavailable", warnings: [] };
+    const safeBranches = asArray<BranchNode>(result.branches);
     setBranches(safeBranches);
 
     if (!safeBranches.some((branch) => branch.branch_code === branchCode)) {
       setBranchCode(safeBranches[0]?.branch_code || "MDY");
     }
 
-    return result;
+    return {
+      ...result,
+      branches: safeBranches,
+      warnings: asArray<string>(result.warnings),
+    };
   }
 
   async function load(code = branchCode) {
@@ -108,17 +132,10 @@ export default function BranchOfficePage() {
 
     try {
       const branchResult = await loadBranches();
-      const targetCode = code || branchResult.branches?.[0]?.branch_code || "MDY";
+      const branchList = asArray<BranchNode>(branchResult?.branches);
+      const targetCode = code || branchList[0]?.branch_code || "MDY";
       const data = await fetchBranchOfficeSnapshot(targetCode);
-      setSnapshot({
-        ...EMPTY_SNAPSHOT,
-        ...data,
-        pickups: Array.isArray(data.pickups) ? data.pickups : [],
-        notifications: Array.isArray(data.notifications) ? data.notifications : [],
-        cargoEvents: Array.isArray(data.cargoEvents) ? data.cargoEvents : [],
-        transfers: Array.isArray(data.transfers) ? data.transfers : [],
-        warnings: Array.isArray(data.warnings) ? data.warnings : [],
-      });
+      setSnapshot(normalizeSnapshot(data));
     } catch (error: any) {
       setMessage(error?.message || "Unable to load Branch Office.");
       setSnapshot(EMPTY_SNAPSHOT);
@@ -132,10 +149,13 @@ export default function BranchOfficePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchCode]);
 
-  const pickups = Array.isArray(snapshot.pickups) ? snapshot.pickups : [];
-  const notifications = Array.isArray(snapshot.notifications) ? snapshot.notifications : [];
-  const cargoEvents = Array.isArray(snapshot.cargoEvents) ? snapshot.cargoEvents : [];
-  const transfers = Array.isArray(snapshot.transfers) ? snapshot.transfers : [];
+  const branchOptions = asArray<BranchNode>(branches);
+  const pickups = asArray<BranchPickup>(snapshot.pickups);
+  const notifications = asArray(snapshot.notifications);
+  const cargoEvents = asArray(snapshot.cargoEvents);
+  const transfers = asArray(snapshot.transfers);
+  const warnings = asArray<string>(snapshot.warnings);
+  const metrics = snapshot.metrics || EMPTY_SNAPSHOT.metrics;
 
   const filteredPickups = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -253,7 +273,7 @@ export default function BranchOfficePage() {
               onChange={(event) => setBranchCode(event.target.value)}
               className="h-12 min-w-[220px] rounded-2xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-700"
             >
-              {(Array.isArray(branches) ? branches : []).map((branch) => (
+              {branchOptions.map((branch) => (
                 <option key={branch.branch_code} value={branch.branch_code}>
                   {branch.branch_name} ({branch.branch_code})
                 </option>
@@ -278,11 +298,11 @@ export default function BranchOfficePage() {
           </div>
         ) : null}
 
-        {(Array.isArray(snapshot.warnings) && snapshot.warnings.length > 0) ? (
+        {warnings.length > 0 ? (
           <details className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-semibold text-amber-800">
-            <summary className="cursor-pointer font-black">Backend warnings ({snapshot.warnings.length})</summary>
+            <summary className="cursor-pointer font-black">Backend warnings ({warnings.length})</summary>
             <ul className="mt-2 list-disc space-y-1 pl-5">
-              {snapshot.warnings.slice(0, 10).map((warning, index) => (
+              {warnings.slice(0, 10).map((warning, index) => (
                 <li key={`${warning}-${index}`}>{warning}</li>
               ))}
             </ul>
@@ -290,12 +310,12 @@ export default function BranchOfficePage() {
         ) : null}
 
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-          <Metric icon={Inbox} label="Assigned Pickups" value={snapshot.metrics?.assignedPickups ?? 0} />
-          <Metric icon={PackageCheck} label="Received" value={snapshot.metrics?.received ?? 0} />
-          <Metric icon={Send} label="Outbound Ready" value={snapshot.metrics?.outboundReady ?? 0} />
-          <Metric icon={AlertTriangle} label="Exceptions" value={snapshot.metrics?.exceptions ?? 0} danger />
-          <Metric icon={Bell} label="Unread Alerts" value={snapshot.metrics?.unreadNotifications ?? 0} />
-          <Metric icon={Truck} label="COD Exposure" value={money(snapshot.metrics?.codExposure ?? 0)} />
+          <Metric icon={Inbox} label="Assigned Pickups" value={metrics.assignedPickups ?? 0} />
+          <Metric icon={PackageCheck} label="Received" value={metrics.received ?? 0} />
+          <Metric icon={Send} label="Outbound Ready" value={metrics.outboundReady ?? 0} />
+          <Metric icon={AlertTriangle} label="Exceptions" value={metrics.exceptions ?? 0} danger />
+          <Metric icon={Bell} label="Unread Alerts" value={metrics.unreadNotifications ?? 0} />
+          <Metric icon={Truck} label="COD Exposure" value={money(metrics.codExposure ?? 0)} />
         </section>
 
         <section className="rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm">
@@ -422,7 +442,7 @@ export default function BranchOfficePage() {
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-black uppercase text-slate-500">To Branch</span>
                   <select value={toBranchCode} onChange={(event) => setToBranchCode(event.target.value)} className="h-12 w-full rounded-2xl border px-4 text-sm font-bold">
-                    {(Array.isArray(branches) ? branches : [])
+                    {branchOptions
                       .filter((branch) => branch.branch_code !== branchCode)
                       .map((branch) => (
                         <option key={branch.branch_code} value={branch.branch_code}>
